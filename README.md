@@ -1,33 +1,44 @@
-# MEDI-Twin
+# MediTwin
 
-## A 3D Digital Twin for personalized biokinetic modeling
-<img width="800" height="423" alt="Medi-Twin_PrecisionMedicineand3morepages-Personal-MicrosoftEdge2026-06-1301-56-26-ezgif com-video-to-gif-converter" src="https://github.com/user-attachments/assets/f38aa7d4-629b-4ef5-b601-2fbe6ae99824" />
+[Try MediTwin](https://medi-twin.vercel.app) · [Mobile view](docs/mobile.png)
 
+MediTwin plots how a dose moves from the gut into the bloodstream over 24 hours. Try switching from the pill to caffeine, then move the time slider. The white dot marks the peak. The other dot tracks the time you picked, and the 3D model turns red when that sample is above the modeled threshold.
 
+![MediTwin with the 24-hour concentration curve and 3D model](docs/desktop.png)
 
-Generic medical dosages don't account for individual differences in genetic makeup, they only account for the "average human. But there is no "average human". Medi-Twin solves this by creating a personalized digital avatar. By calculating metabolic clearance rates in real-time, I turn invisible body chemistry into an interactive 3D experience.
+The parameters are simplified for teaching. Don't use the results to make dosing or safety decisions.
 
-## Key features
+## Why run the model twice?
 
-* Interactive pharmacokinetic simulation powered by FastAPI and SciPy
-* Real-time concentration vs. time visualization using Recharts
-* Toxicity threshold detection with visual alerting
-* Peak concentration marker and recovery time estimation
-* Dynamic 3D digital twin responding to simulated drug levels
-* Advanced metrics including Peak Time, Half-Life, AUC, and Peak Concentration
+The browser solves the equations directly so the graph updates as you drag a slider. When you stop, FastAPI runs the same model with SciPy's `odeint`. The app checks all 200 samples before showing **SciPy verified**. If the request fails, you can [keep using the graph](docs/fallback.png) and retry the check.
 
-**Tech Stack**
-* Frontend: React, Three.js, React Three Fiber.
+```mermaid
+flowchart LR
+  A[React] --> B[Browser calculation]
+  A -->|/api/simulate| C[FastAPI on Vercel]
+  C --> D[NumPy and SciPy]
+  B --> E[Compare results]
+  D --> E
+  E --> F[Recharts and Three.js]
+```
 
-* Backend: Python (FastAPI), NumPy, SciPy.
+## Run locally
 
+Use Python 3.12 and Node 24. From the repo root, start the API in a virtual environment.
 
-**How to Run**
+```sh
+python -m pip install -r backend/requirements-dev.txt
+python -m uvicorn main:app --app-dir backend --reload
+```
 
-(Make sure to run backend and frontend in 2 seperate terminals)
+In another terminal, start React.
 
-1. cd backend && uvicorn main:app --reload
+```sh
+cd frontend
+npm ci
+npm start
+```
 
-2. cd frontend && npm install && npm start
+Open [localhost:3000](http://localhost:3000). The API defaults to port 8000. To change it, copy `frontend/.env.example` to `frontend/.env.local`, edit `REACT_APP_API_URL` and restart React.
 
-
+[Model, API and tests](docs/development.md) · [Original demo](https://github.com/user-attachments/assets/f38aa7d4-629b-4ef5-b601-2fbe6ae99824)
