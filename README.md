@@ -1,37 +1,33 @@
 # MediTwin
 
-[Try MediTwin](https://medi-twin.vercel.app) · [Mobile view](docs/mobile.png)
+MediTwin is a pharmacokinetic simulator that shows how blood concentration changes over 24 hours as the body absorbs and eliminates a substance.
 
-MediTwin plots how a dose moves from the gut into the bloodstream over 24 hours. Try switching from the pill to caffeine, then move the time slider. The white dot marks the peak. The other dot tracks the time you picked, and the 3D model turns red when that sample is above the modeled threshold.
+[Live demo](https://medi-twin.vercel.app) · [Mobile screenshot](docs/mobile.png)
 
-![MediTwin with the 24-hour concentration curve and 3D model](docs/desktop.png)
+![MediTwin dashboard showing the simulation controls, 3D model, and concentration curve](docs/desktop.png)
 
-The parameters are simplified for teaching. Don't use the results to make dosing or safety decisions.
+- Choose a pill, caffeine, or alcohol and adjust the dose, body weight, age, metabolic rate, and liver health.
+- Move the time slider to inspect the concentration at any point on the curve. The 3D model turns red above the modeled threshold.
+- Compare peak concentration, time to peak, half-life, and area under the curve (AUC) across simulations.
 
-## Why run the model twice?
+MediTwin is for education only. Do not use it to make dosing decisions.
 
-The browser solves the equations directly so the graph updates as you drag a slider. When you stop, FastAPI runs the same model with SciPy's `odeint`. The app checks all 200 samples before showing **SciPy verified**. If the request fails, you can [keep using the graph](docs/fallback.png) and retry the check.
+## Tech stack
 
-```mermaid
-flowchart LR
-  A[React] --> B[Browser calculation]
-  A -->|/api/simulate| C[FastAPI on Vercel]
-  C --> D[NumPy and SciPy]
-  B --> E[Compare results]
-  D --> E
-  E --> F[Recharts and Three.js]
-```
+- Frontend: React, Three.js, React Three Fiber, Recharts
+- Backend: Python, FastAPI, NumPy, SciPy
+- Hosting: Vercel
 
 ## Run locally
 
-Use Python 3.12 and Node 24. From the repo root, start the API in a virtual environment.
+Use Python 3.12 and Node.js 24. From the repository root, activate a Python virtual environment and start the API.
 
 ```sh
-python -m pip install -r backend/requirements-dev.txt
+python -m pip install -r backend/requirements.txt
 python -m uvicorn main:app --app-dir backend --reload
 ```
 
-In another terminal, start React.
+In a second terminal, start the frontend from the repository root.
 
 ```sh
 cd frontend
@@ -39,6 +35,4 @@ npm ci
 npm start
 ```
 
-Open [localhost:3000](http://localhost:3000). The API defaults to port 8000. To change it, copy `frontend/.env.example` to `frontend/.env.local`, edit `REACT_APP_API_URL` and restart React.
-
-[Model, API and tests](docs/development.md) · [Original demo](https://github.com/user-attachments/assets/f38aa7d4-629b-4ef5-b601-2fbe6ae99824)
+Open [localhost:3000](http://localhost:3000). The API runs on [localhost:8000](http://localhost:8000/docs).
