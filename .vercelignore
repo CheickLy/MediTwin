@@ -1,0 +1,11 @@
+**/node_modules/
+**/venv/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+frontend/build/
+tests/
+docs/
+backend/test_main.py
+backend/requirements-dev.txt
+.env*

@@ -1,17 +1,31 @@
-from fastapi import FastAPI
+import os
+from threading import Lock
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, Query, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import numpy as np
 from scipy.integrate import odeint
 
 app = FastAPI()
 
+origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[o.strip() for o in origins if o.strip() and o.strip() != "*"],
+    allow_credentials=False,
+    allow_methods=["GET"],
 )
+
+# Serialize access to the stateful LSODA solver within this process.
+solver_lock = Lock()
+
+
+@app.get("/api/health")
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "meditwin-api"}
+
 
 def pk_model(y, t, ka, ke):
     gut, blood = y
@@ -22,14 +36,15 @@ def pk_model(y, t, ka, ke):
     return [dgut_dt, dblood_dt]
 
 
+@app.get("/api/simulate")
 @app.get("/simulate")
 def simulate(
-    weight: int = 70,
-    gen_factor: float = 1.0,
-    substance: str = "pill",
-    dose: float = 500,
-    age: int = 18,
-    liver_health: float = 1.0
+    weight: Annotated[int, Query(ge=40, le=150)] = 70,
+    gen_factor: Annotated[float, Query(ge=0.5, le=2.5, allow_inf_nan=False)] = 1.0,
+    substance: Literal["pill", "alcohol", "caffeine"] = "pill",
+    dose: Annotated[float, Query(ge=50, le=1000, allow_inf_nan=False)] = 500,
+    age: Annotated[int, Query(ge=12, le=90)] = 18,
+    liver_health: Annotated[float, Query(ge=0.4, le=1.4, allow_inf_nan=False)] = 1.0
 ):
 
     t = np.linspace(0, 24, 200)
@@ -64,7 +79,8 @@ def simulate(
 
     y0 = [dose / v_dist, 0]
 
-    sol = odeint(pk_model, y0, t, args=(ka, ke))
+    with solver_lock:
+        sol = odeint(pk_model, y0, t, args=(ka, ke))
 
     blood_levels = sol[:, 1]
 
@@ -77,22 +93,34 @@ def simulate(
 
     half_life = float(np.log(2) / ke)
 
+    if not np.isfinite([*blood_levels, auc, half_life]).all():
+        raise HTTPException(500, "Non-finite simulation result")
+
+    # Preserve the legacy numeric sentinel. Inspect the last level to
+    # distinguish an unresolved crossing from one at the last sample.
     hours_to_safe = 0
+    crossing_time = None
+    status = "never_exceeded"
 
     if peak_val > threshold:
 
         after_peak = blood_levels[peak_idx:]
 
-        safe_indices = np.where(after_peak < threshold)[0]
+        safe_indices = np.where(after_peak <= threshold)[0]
 
         if len(safe_indices) > 0:
             hours_to_safe = float(
                 t[safe_indices[0] + peak_idx]
             )
+            crossing_time = hours_to_safe
+            status = "returned"
         else:
+            status = "still_above"
             hours_to_safe = 24.0
 
     return {
+        "crossing_time": crossing_time,
+        "crossing_status": status,
         "time": t.tolist(),
         "levels": blood_levels.tolist(),
         "peak_value": peak_val,
